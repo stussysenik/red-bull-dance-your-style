@@ -3,13 +3,23 @@ defmodule DanceYourStyleWeb.LoginLive do
 
   @impl true
   def mount(params, session, socket) do
+    next = params["next"] || "/"
+    role = session["role"] || role_from_next(next)
+
     {:ok,
      socket
      |> assign(:page_title, "sign in")
-     |> assign(:next, params["next"] || "/")
-     |> assign(:current_role, session["role"])
+     |> assign(:next, next)
+     |> assign(:current_role, role)
      |> assign(:display_name, session["display_name"] || "")}
   end
+
+  defp role_from_next("/vote" <> _), do: "audience"
+  defp role_from_next("/control" <> _), do: "control"
+  defp role_from_next("/bracket" <> _), do: "stage"
+  defp role_from_next("/battles/" <> _), do: "stage"
+  defp role_from_next("/export/" <> _), do: "stage"
+  defp role_from_next(_), do: "audience"
 
   @impl true
   def render(assigns) do

@@ -87,8 +87,19 @@ defmodule DanceYourStyleWeb.AudienceLive do
             <p :if={@event.phase == :lobby}>voting opens when the battle starts.</p>
             <p :if={@event.phase == :battle}>watch the floor. voting opens after the round.</p>
             <p :if={@event.phase == :voting and @voted == nil}>tap a dancer to cast your vote.</p>
-            <p :if={@event.phase == :voting and @voted != nil}>vote received for {@voted}.</p>
-            <p :if={@event.phase == :revealed}>crowd result is in.</p>
+            <p :if={@event.phase == :voting and @voted != nil}>
+              vote received for {@voted}. recorded as {@display_name}.
+            </p>
+            <p :if={@event.phase == :revealed}>
+              crowd result is in.
+              <.link
+                :if={@match}
+                navigate={~p"/battles/#{@match.id}"}
+                class="underline underline-offset-4 text-ink"
+              >
+                view battle detail
+              </.link>
+            </p>
           </div>
         <% else %>
           <div class="mt-10 border-t border-line pt-8">

@@ -181,12 +181,13 @@ defmodule DanceYourStyle.Battle do
         event
 
       match ->
+        red_votes = max(red_votes, 0)
+        blue_votes = max(blue_votes, 0)
+        voters = simulated_voters(match.id, red_votes, blue_votes)
+
         %{event | phase: :voting}
-        |> update_match(match.id, %{
-          match
-          | red_votes: max(red_votes, 0),
-            blue_votes: max(blue_votes, 0)
-        })
+        |> update_match(match.id, %{match | red_votes: red_votes, blue_votes: blue_votes})
+        |> put_in([:voters, match.id], voters)
     end
   end
 
@@ -384,6 +385,28 @@ defmodule DanceYourStyle.Battle do
       "" -> "guest"
       n -> n
     end
+  end
+
+  defp simulated_voters(match_id, red_votes, blue_votes) do
+    _total = red_votes + blue_votes
+    sides = List.duplicate(:red, red_votes) ++ List.duplicate(:blue, blue_votes)
+    sides = Enum.shuffle(sides)
+    stamp = DateTime.utc_now() |> DateTime.truncate(:second)
+
+    sides
+    |> Enum.with_index(1)
+    |> Map.new(fn {side, idx} ->
+      id = "sim-#{match_id}-#{idx}"
+      at = stamp |> DateTime.add(idx, :second) |> DateTime.to_iso8601()
+
+      {id,
+       %{
+         id: id,
+         name: "audience-#{String.pad_leading(Integer.to_string(idx), 3, "0")}",
+         side: side,
+         at: at
+       }}
+    end)
   end
 
   defp now_iso, do: DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()

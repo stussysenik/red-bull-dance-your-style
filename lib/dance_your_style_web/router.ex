@@ -39,7 +39,6 @@ defmodule DanceYourStyleWeb.Router do
 
     live "/", StageLive, :index
     live "/bracket", BracketLive, :index
-    live "/battles/:id", BattleLive, :show
     get "/export/event.json", ExportController, :event
   end
 
@@ -47,6 +46,16 @@ defmodule DanceYourStyleWeb.Router do
     pipe_through [:browser, :require_audience]
 
     live "/vote", AudienceLive, :index
+  end
+
+  pipeline :require_any_role do
+    plug DanceYourStyleWeb.Plugs.EnsureRole, ["audience", "stage", "control"]
+  end
+
+  scope "/", DanceYourStyleWeb do
+    pipe_through [:browser, :require_any_role]
+
+    live "/battles/:id", BattleLive, :show
   end
 
   scope "/", DanceYourStyleWeb do

@@ -28,5 +28,6 @@ defmodule DanceYourStyleWeb.AudienceLiveTest do
 
     view |> element("button[phx-value-side='red']") |> render_click()
     assert has_element?(view, "p", "vote received for red")
+    assert has_element?(view, "p", "recorded as sam")
   end
 end
