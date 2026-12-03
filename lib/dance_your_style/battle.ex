@@ -75,32 +75,43 @@ defmodule DanceYourStyle.Battle do
   def start_voting(%{phase: :battle} = event), do: %{event | phase: :voting}
   def start_voting(event), do: event
 
-  def cast_vote(event, voter_id, side) when side in [:red, :blue] and is_binary(voter_id) do
+  def cast_vote(event, voter_id, side, display_name \\ "guest")
+
+  def cast_vote(event, voter_id, side, display_name)
+      when side in [:red, :blue] and is_binary(voter_id) do
     with %{phase: :voting} = event <- event,
          match when not is_nil(match) <- current_match(event),
          nil <- get_in(event, [:voters, match.id, voter_id]) do
       key = if(side == :red, do: :red_votes, else: :blue_votes)
+      voter = %{id: voter_id, name: clean_name(display_name), side: side, at: now_iso()}
 
       event
       |> update_match(match.id, Map.update!(match, key, &(&1 + 1)))
-      |> put_in([:voters, Access.key(match.id, %{}), voter_id], side)
+      |> put_in([:voters, Access.key(match.id, %{}), voter_id], voter)
     else
       _ -> event
     end
   end
 
-  def cast_vote(event, _voter_id, _side), do: event
+  def cast_vote(event, _voter_id, _side, _display_name), do: event
 
   def vote(event, side) when side in [:red, :blue],
-    do: cast_vote(event, "anon-#{System.unique_integer([:positive])}", side)
+    do: cast_vote(event, "anon-#{System.unique_integer([:positive])}", side, "guest")
 
   def vote(event, _), do: event
 
   def voter_choice(event, voter_id) do
     case current_match(event) do
       nil -> nil
-      match -> get_in(event, [:voters, match.id, voter_id])
+      match -> get_in(event, [:voters, match.id, voter_id, :side])
     end
+  end
+
+  def votes_for_match(event, match_id) do
+    event.voters
+    |> Map.get(match_id, %{})
+    |> Map.values()
+    |> Enum.sort_by(& &1.at, :desc)
   end
 
   def reveal(%{phase: :voting} = event), do: %{event | phase: :revealed}
@@ -122,7 +133,19 @@ defmodule DanceYourStyle.Battle do
         event
         |> replace_match(resolved)
         |> Map.update!(:history, fn h ->
-          [%{match_id: match.id, winner: winner, loser: loser, round: match.round} | h]
+          [
+            %{
+              match_id: match.id,
+              winner: winner,
+              loser: loser,
+              round: match.round,
+              red_votes: match.red_votes,
+              blue_votes: match.blue_votes,
+              votes: votes_for_match(event, match.id),
+              beat: match.beat
+            }
+            | h
+          ]
         end)
         |> advance(winner)
     end
@@ -179,6 +202,24 @@ defmodule DanceYourStyle.Battle do
     %{done: done, total: total}
   end
 
+  def export(event) do
+    %{
+      exported_at: now_iso(),
+      event: %{
+        id: event.id,
+        name: event.name,
+        phase: event.phase,
+        round: event.round,
+        theme: event.theme,
+        winner: event.winner,
+        progress: progress(event),
+        current_match: export_match(current_match(event), event),
+        bracket: Enum.map(event.bracket, &export_match(&1, event)),
+        history: Enum.map(event.history, &export_history/1)
+      }
+    }
+  end
+
   def round_label(:round_of_16), do: "round of 16"
   def round_label(:quarterfinal), do: "quarterfinal"
   def round_label(:semifinal), do: "semifinal"
@@ -189,6 +230,28 @@ defmodule DanceYourStyle.Battle do
   def phase_label(:voting), do: "crowd vote"
   def phase_label(:revealed), do: "result"
   def phase_label(:finished), do: "winner"
+
+  defp export_match(nil, _event), do: nil
+
+  defp export_match(match, event) do
+    %{
+      id: match.id,
+      round: match.round,
+      slot: match.slot,
+      status: match.status,
+      red: match.red,
+      blue: match.blue,
+      red_votes: match.red_votes,
+      blue_votes: match.blue_votes,
+      winner_id: match.winner_id,
+      beat: match.beat,
+      votes: votes_for_match(event, match.id)
+    }
+  end
+
+  defp export_history(item) do
+    Map.take(item, [:match_id, :winner, :loser, :round, :red_votes, :blue_votes, :votes, :beat])
+  end
 
   defp advance(event, winner) do
     next_pending =
@@ -311,4 +374,17 @@ defmodule DanceYourStyle.Battle do
   defp normalize_color(color) do
     if Enum.any?(@theme_colors, &(&1.id == color)), do: color, else: "ember"
   end
+
+  defp clean_name(name) do
+    name
+    |> to_string()
+    |> String.trim()
+    |> String.slice(0, 24)
+    |> case do
+      "" -> "guest"
+      n -> n
+    end
+  end
+
+  defp now_iso, do: DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
 end

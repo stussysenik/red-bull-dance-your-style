@@ -210,6 +210,18 @@ defmodule DanceYourStyleWeb.ControlLive do
                   class="text-ink"
                 >/vote</.link>
               </div>
+              <div class="flex items-center justify-between gap-4">
+                <span class="text-ink-muted">bracket</span><.link
+                  navigate={~p"/bracket"}
+                  class="text-ink"
+                >/bracket</.link>
+              </div>
+              <div class="flex items-center justify-between gap-4">
+                <span class="text-ink-muted">export</span><.link
+                  href={~p"/export/event.json"}
+                  class="text-ink"
+                >json</.link>
+              </div>
             </div>
           </div>
         </aside>

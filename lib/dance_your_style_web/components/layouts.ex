@@ -39,6 +39,12 @@ defmodule DanceYourStyleWeb.Layouts do
               stage
             </.link>
             <.link
+              navigate={~p"/bracket"}
+              class="px-3 py-2 text-[13px] text-ink-muted transition hover:text-ink"
+            >
+              bracket
+            </.link>
+            <.link
               navigate={~p"/vote"}
               class="px-3 py-2 text-[13px] text-ink-muted transition hover:text-ink"
             >

@@ -20,6 +20,6 @@ defmodule DanceYourStyleWeb.StageLiveTest do
 
     {:ok, view, _html} = live(conn, ~p"/")
     assert has_element?(view, "#stage-title", "red bull dance your style")
-    assert has_element?(view, "p", "crowd vote")
+    assert has_element?(view, "a", "bracket")
   end
 end

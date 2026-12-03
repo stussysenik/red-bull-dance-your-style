@@ -11,9 +11,13 @@ defmodule DanceYourStyle.EventServer do
 
   def topic, do: @topic
   def get_state, do: GenServer.call(@name, :get)
+  def export, do: GenServer.call(@name, :export)
   def start_event, do: GenServer.call(@name, :start_event)
   def start_voting, do: GenServer.call(@name, :start_voting)
-  def cast_vote(voter_id, side), do: GenServer.call(@name, {:cast_vote, voter_id, side})
+
+  def cast_vote(voter_id, side, display_name \\ "guest"),
+    do: GenServer.call(@name, {:cast_vote, voter_id, side, display_name})
+
   def vote(side), do: GenServer.call(@name, {:vote, side})
   def reveal, do: GenServer.call(@name, :reveal)
   def lock_result, do: GenServer.call(@name, :lock_result)
@@ -27,6 +31,7 @@ defmodule DanceYourStyle.EventServer do
 
   @impl true
   def handle_call(:get, _from, state), do: {:reply, state, state}
+  def handle_call(:export, _from, state), do: {:reply, Battle.export(state), state}
 
   def handle_call(action, _from, state) do
     next = apply_action(action, state)
@@ -37,8 +42,8 @@ defmodule DanceYourStyle.EventServer do
   defp apply_action(:start_event, state), do: Battle.start_event(state)
   defp apply_action(:start_voting, state), do: Battle.start_voting(state)
 
-  defp apply_action({:cast_vote, voter_id, side}, state),
-    do: Battle.cast_vote(state, voter_id, side)
+  defp apply_action({:cast_vote, voter_id, side, display_name}, state),
+    do: Battle.cast_vote(state, voter_id, side, display_name)
 
   defp apply_action({:vote, side}, state), do: Battle.vote(state, side)
   defp apply_action(:reveal, state), do: Battle.reveal(state)

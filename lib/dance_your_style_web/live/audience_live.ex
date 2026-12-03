@@ -32,7 +32,12 @@ defmodule DanceYourStyleWeb.AudienceLive do
 
   @impl true
   def handle_event("vote", %{"side" => side}, socket) when side in ["red", "blue"] do
-    EventServer.cast_vote(socket.assigns.voter_id, String.to_existing_atom(side))
+    EventServer.cast_vote(
+      socket.assigns.voter_id,
+      String.to_existing_atom(side),
+      socket.assigns.display_name
+    )
+
     {:noreply, assign(socket, :voted, side)}
   end
 

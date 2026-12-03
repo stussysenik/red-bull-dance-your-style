@@ -38,4 +38,30 @@ defmodule DanceYourStyle.BattleTest do
     assert locked.phase == :revealed
     assert Battle.current_match(locked).winner_id == nil
   end
+
+  test "cast_vote records voter and dedupes per match" do
+    event = Battle.new_event() |> Battle.start_event() |> Battle.start_voting()
+    event = Battle.cast_vote(event, "v1", :red, "sam")
+    event = Battle.cast_vote(event, "v1", :blue, "sam")
+    match = Battle.current_match(event)
+    assert match.red_votes == 1
+    assert match.blue_votes == 0
+    assert Battle.voter_choice(event, "v1") == :red
+    assert [%{name: "sam", side: :red}] = Battle.votes_for_match(event, match.id)
+  end
+
+  test "export includes bracket and history" do
+    event =
+      Battle.new_event()
+      |> Battle.start_event()
+      |> Battle.start_voting()
+      |> Battle.simulate_votes(4, 2)
+      |> Battle.reveal()
+      |> Battle.lock_result()
+
+    exported = Battle.export(event)
+    assert exported.event.progress.done == 1
+    assert is_list(exported.event.bracket)
+    assert length(exported.event.history) == 1
+  end
 end

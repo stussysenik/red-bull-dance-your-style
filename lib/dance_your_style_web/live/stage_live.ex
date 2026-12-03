@@ -85,6 +85,22 @@ defmodule DanceYourStyleWeb.StageLive do
               <.fact label="format" value="1v1 · 2 rounds" />
               <.fact label="decision" value="crowd vote" />
             </div>
+
+            <div class="mt-10 flex gap-4 text-sm">
+              <.link
+                navigate={~p"/bracket"}
+                class="text-ink-muted underline underline-offset-4 hover:text-ink"
+              >
+                bracket
+              </.link>
+              <.link
+                :if={@match}
+                navigate={~p"/battles/#{@match.id}"}
+                class="text-ink-muted underline underline-offset-4 hover:text-ink"
+              >
+                battle detail
+              </.link>
+            </div>
           </section>
 
           <aside class="lg:border-l lg:border-line lg:pl-16" aria-labelledby="vote-title">

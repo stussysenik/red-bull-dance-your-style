@@ -38,6 +38,9 @@ defmodule DanceYourStyleWeb.Router do
     pipe_through [:browser, :require_stage]
 
     live "/", StageLive, :index
+    live "/bracket", BracketLive, :index
+    live "/battles/:id", BattleLive, :show
+    get "/export/event.json", ExportController, :event
   end
 
   scope "/", DanceYourStyleWeb do
