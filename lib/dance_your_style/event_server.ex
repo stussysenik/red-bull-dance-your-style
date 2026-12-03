@@ -31,14 +31,14 @@ defmodule DanceYourStyle.EventServer do
   def reset_event, do: GenServer.call(@name, :reset)
 
   @impl true
-  def init(event), do: {:ok, event}
+  def init(event), do: {:ok, Battle.normalize_event(event)}
 
   @impl true
   def handle_call(:get, _from, state), do: {:reply, state, state}
   def handle_call(:export, _from, state), do: {:reply, Battle.export(state), state}
 
   def handle_call(action, _from, state) do
-    next = apply_action(action, state)
+    next = state |> Battle.normalize_event() |> then(&apply_action(action, &1))
     broadcast(next)
     {:reply, next, next}
   end

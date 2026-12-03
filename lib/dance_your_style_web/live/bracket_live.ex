@@ -28,7 +28,8 @@ defmodule DanceYourStyleWeb.BracketLive do
     bracket =
       Enum.map(rounds, fn round ->
         {round,
-         Enum.filter(assigns.event.bracket, &(&1.round == round)) |> Enum.sort_by(& &1.order)}
+         Enum.filter(assigns.event.bracket, &(&1.round == round))
+         |> Enum.sort_by(&match_order/1)}
       end)
 
     assigns = assign(assigns, :rounds, bracket)
@@ -133,9 +134,14 @@ defmodule DanceYourStyleWeb.BracketLive do
     |> Enum.map(& &1.round)
     |> Enum.uniq()
     |> Enum.sort_by(fn r ->
-      bracket |> Enum.filter(&(&1.round == r)) |> Enum.map(& &1.order) |> Enum.min(fn -> 0 end)
+      bracket
+      |> Enum.filter(&(&1.round == r))
+      |> Enum.map(&match_order/1)
+      |> Enum.min(fn -> 0 end)
     end)
   end
+
+  defp match_order(match), do: Map.get(match, :order) || Map.get(match, :slot) || 0
 
   defp bye_match?(%{red: %{id: "bye"}}), do: true
   defp bye_match?(%{blue: %{id: "bye"}}), do: true

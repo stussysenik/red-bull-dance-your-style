@@ -125,6 +125,18 @@ defmodule DanceYourStyle.Battle do
   def current_match(%{bracket: bracket, current_match_id: id}),
     do: Enum.find(bracket, &(&1.id == id))
 
+  def normalize_event(event) when is_map(event) do
+    bracket =
+      (event[:bracket] || event["bracket"] || [])
+      |> Enum.map(fn m -> Map.put_new(m, :order, Map.get(m, :slot, 0)) end)
+
+    event
+    |> Map.put(:bracket, bracket)
+    |> Map.put_new(:participant_count, event[:participant_count] || 16)
+  end
+
+  def normalize_event(event), do: event
+
   def start_event(%{phase: :lobby} = event) do
     event |> Map.put(:phase, :battle) |> assign_match_beat()
   end
@@ -339,7 +351,7 @@ defmodule DanceYourStyle.Battle do
       |> Enum.filter(
         &(&1.status == :pending and &1.id != event.current_match_id and not bye_match?(&1))
       )
-      |> Enum.sort_by(& &1.order)
+      |> Enum.sort_by(&match_order/1)
 
     cond do
       event.round == :final ->
@@ -376,7 +388,7 @@ defmodule DanceYourStyle.Battle do
 
       true ->
         next_round = round_name(length(winners))
-        start_order = (Enum.map(event.bracket, & &1.order) |> Enum.max(fn -> 0 end)) + 1
+        start_order = (Enum.map(event.bracket, &match_order/1) |> Enum.max(fn -> 0 end)) + 1
 
         new_matches =
           winners
@@ -554,7 +566,7 @@ defmodule DanceYourStyle.Battle do
   defp first_playable(bracket) do
     bracket
     |> Enum.filter(&(&1.status in [:pending, :battle, :voting, :revealed] and not bye_match?(&1)))
-    |> Enum.sort_by(& &1.order)
+    |> Enum.sort_by(&match_order/1)
     |> List.first()
   end
 
@@ -581,6 +593,8 @@ defmodule DanceYourStyle.Battle do
   defp bye_match?(%{red: %{id: "bye"}}), do: true
   defp bye_match?(%{blue: %{id: "bye"}}), do: true
   defp bye_match?(_), do: false
+
+  defp match_order(match), do: Map.get(match, :order) || Map.get(match, :slot) || 0
 
   defp bye_dancer, do: %{id: "bye", name: "bye", style: "-", city: "-"}
 
