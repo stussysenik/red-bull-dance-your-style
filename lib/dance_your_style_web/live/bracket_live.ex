@@ -15,7 +15,7 @@ defmodule DanceYourStyleWeb.BracketLive do
      |> assign(:event, event)
      |> assign(:display_name, session["display_name"])
      |> assign(:current_role, session["role"])
-     |> assign(:view_mode, "classic")
+     |> assign(:view_mode, "knockout")
      |> assign(:page_title, "bracket")}
   end
 
@@ -23,7 +23,7 @@ defmodule DanceYourStyleWeb.BracketLive do
   def handle_info({:event_updated, event}, socket), do: {:noreply, assign(socket, :event, event)}
 
   @impl true
-  def handle_event("set_view", %{"mode" => mode}, socket) when mode in ["classic", "cards"] do
+  def handle_event("set_view", %{"mode" => mode}, socket) when mode in ["knockout", "cards"] do
     {:noreply, assign(socket, :view_mode, mode)}
   end
 
@@ -113,11 +113,11 @@ defmodule DanceYourStyleWeb.BracketLive do
           <div class="flex gap-2">
             <.button
               phx-click="set_view"
-              phx-value-mode="classic"
-              variant={if(@view_mode == "classic", do: "primary", else: "outline")}
+              phx-value-mode="knockout"
+              variant={if(@view_mode == "knockout", do: "primary", else: "outline")}
               size="sm"
             >
-              classic
+              knockout
             </.button>
             <.button
               phx-click="set_view"
@@ -130,50 +130,41 @@ defmodule DanceYourStyleWeb.BracketLive do
           </div>
         </div>
 
-        <div :if={@view_mode == "classic"} class="overflow-x-auto border border-line bg-surface p-4">
-          <div class="min-w-[980px] flex gap-8">
+        <div :if={@view_mode == "knockout"} class="overflow-x-auto border border-line bg-surface p-4">
+          <div class="min-w-[980px] flex gap-6">
             <section
               :for={{round, matches} <- @rounds}
-              class="flex-1"
+              class="flex-1 min-w-[180px]"
               aria-label={Battle.round_label(round)}
             >
               <p class="mb-4 text-center text-[13px] font-medium tracking-[0.08em] text-ink-muted">
                 {Battle.round_label(round)}
               </p>
-              <div
-                class="flex flex-col justify-around gap-6"
-                style={"min-height: #{max(length(matches),1) * 84}px;"}
-              >
+              <div class="flex h-full flex-col justify-around gap-5">
                 <.link :for={match <- matches} navigate={~p"/battles/#{match.id}"} class="block">
                   <div class={[
-                    "mx-auto w-full max-w-[240px] border text-[12px]",
-                    @event.current_match_id == match.id && "border-accent",
+                    "border bg-canvas text-[12px]",
+                    @event.current_match_id == match.id && "border-accent shadow-sm",
                     @event.current_match_id != match.id && "border-line hover:border-line-strong"
                   ]}>
-                    <div class={[
-                      "flex items-center justify-between gap-2 border-b px-2 py-1.5",
-                      match.winner_id == match.red.id && "bg-red-side/10 text-red-side",
-                      match.winner_id != match.red.id && "border-line text-ink"
-                    ]}>
-                      <span class="truncate">{match.red.name}</span>
-                      <span class="tabular-nums text-ink-muted">
-                        {if match.red.id == "bye", do: "-", else: match.red_votes}
-                      </span>
+                    <div class="flex items-center justify-between border-b border-line px-2 py-1 text-[10px] text-ink-subtle">
+                      <span>#{match.order}</span><span>{if bye_match?(match), do: "bye", else: match.status}</span>
                     </div>
-                    <div class={[
-                      "flex items-center justify-between gap-2 px-2 py-1.5",
-                      match.winner_id == match.blue.id && "bg-blue-side/10 text-blue-side",
-                      match.winner_id != match.blue.id && "text-ink"
-                    ]}>
-                      <span class="truncate">{match.blue.name}</span>
-                      <span class="tabular-nums text-ink-muted">
-                        {if match.blue.id == "bye", do: "-", else: match.blue_votes}
-                      </span>
-                    </div>
+                    <.knockout_row
+                      name={match.red.name}
+                      score={match.red_votes}
+                      winner={match.winner_id == match.red.id}
+                      bye={match.red.id == "bye"}
+                      side="red"
+                    />
+                    <.knockout_row
+                      name={match.blue.name}
+                      score={match.blue_votes}
+                      winner={match.winner_id == match.blue.id}
+                      bye={match.blue.id == "bye"}
+                      side="blue"
+                    />
                   </div>
-                  <p class="mt-1 text-center text-[11px] text-ink-subtle">
-                    #{match.order} · {if bye_match?(match), do: "bye", else: match.status}
-                  </p>
                 </.link>
               </div>
             </section>
@@ -242,6 +233,28 @@ defmodule DanceYourStyleWeb.BracketLive do
     <div>
       <p class="text-[13px] text-ink-muted">{@label}</p>
       <p class="mt-2 text-[22px] font-medium leading-none tracking-[-0.02em] text-ink">{@value}</p>
+    </div>
+    """
+  end
+
+  attr :name, :string, required: true
+  attr :score, :integer, required: true
+  attr :winner, :boolean, required: true
+  attr :bye, :boolean, required: true
+  attr :side, :string, required: true
+
+  defp knockout_row(assigns) do
+    ~H"""
+    <div class={[
+      "flex items-center justify-between gap-2 px-2 py-1.5",
+      @winner && @side == "red" && "bg-red-side/10 text-red-side",
+      @winner && @side == "blue" && "bg-blue-side/10 text-blue-side",
+      !@winner && "text-ink"
+    ]}>
+      <span class={["truncate", @bye && "text-ink-subtle"]}>{@name}</span>
+      <span class={["tabular-nums", @winner && "font-medium", !@winner && "text-ink-muted"]}>
+        {if @bye, do: "-", else: @score}
+      </span>
     </div>
     """
   end
