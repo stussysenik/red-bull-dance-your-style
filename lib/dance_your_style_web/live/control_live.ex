@@ -134,17 +134,40 @@ defmodule DanceYourStyleWeb.ControlLive do
             <% end %>
           </div>
 
+          <% plan =
+            Map.get(
+              @event,
+              :bracket_plan,
+              DanceYourStyle.Battle.bracket_plan(Map.get(@event, :participant_count, 16))
+            ) %>
           <div class="mt-8 grid gap-8 sm:grid-cols-3">
             <.fact label="track" value={track_value(@match)} />
             <.fact label="progress" value={"#{@progress.done} / #{@progress.total} battles"} />
             <.fact label="template" value={"top #{Map.get(@event, :participant_count, 16)}"} />
+          </div>
+
+          <div class="mt-8 border border-line bg-surface p-4">
+            <p class="text-[13px] font-medium tracking-[0.08em] text-ink-muted">bracket plan</p>
+            <div class="mt-4 grid gap-4 sm:grid-cols-5">
+              <.fact label="N" value={to_string(plan.n)} />
+              <.fact label="P" value={to_string(plan.p)} />
+              <.fact label="play-ins M" value={to_string(plan.play_in_matches)} />
+              <.fact label="byes B" value={to_string(plan.byes)} />
+              <.fact label="total N-1" value={to_string(plan.total_matches)} />
+            </div>
+            <p class="mt-4 text-[13px] leading-6 text-ink-muted">
+              N={plan.n}, P={plan.p}. M=N-P={plan.play_in_matches}, B=2P-N={plan.byes}, total={plan.total_matches}.
+              <.link navigate={~p"/bracket"} class="underline underline-offset-4 text-ink">
+                open bracket diagram
+              </.link>
+            </p>
           </div>
         </section>
 
         <aside class="border-t border-line pt-8 lg:border-l lg:border-t-0 lg:pl-16 lg:pt-0">
           <p class="text-[13px] font-medium tracking-[0.08em] text-ink-muted">knockout template</p>
           <div class="mt-4 space-y-4">
-            <form phx-submit="create_event" class="flex items-end gap-3">
+            <form phx-submit="create_event" phx-change="preview_count" class="flex items-end gap-3">
               <div class="flex-1">
                 <label for="count" class="mb-2 block text-[13px] text-ink-muted">
                   dancers (2-64, odd/even ok)
@@ -174,6 +197,15 @@ defmodule DanceYourStyleWeb.ControlLive do
                 top {n}
               </.button>
             </div>
+            <% preview_n =
+              case Integer.parse(to_string(@participant_count)) do
+                {n, _} -> max(2, min(64, n))
+                _ -> 16
+              end %>
+            <% preview = DanceYourStyle.Battle.bracket_plan(preview_n) %>
+            <p class="mt-4 text-[13px] leading-6 text-ink-muted">
+              preview top {preview.n}: P={preview.p}, play-ins={preview.play_in_matches}, byes={preview.byes}, total={preview.total_matches}
+            </p>
           </div>
 
           <p class="mt-10 text-[13px] font-medium tracking-[0.08em] text-ink-muted">actions</p>
