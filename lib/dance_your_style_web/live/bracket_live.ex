@@ -22,11 +22,12 @@ defmodule DanceYourStyleWeb.BracketLive do
 
   @impl true
   def render(assigns) do
-    rounds = [:round_of_16, :quarterfinal, :semifinal, :final]
+    rounds = round_order(assigns.event.bracket)
 
     bracket =
       Enum.map(rounds, fn round ->
-        {round, Enum.filter(assigns.event.bracket, &(&1.round == round))}
+        {round,
+         Enum.filter(assigns.event.bracket, &(&1.round == round)) |> Enum.sort_by(& &1.order)}
       end)
 
     assigns = assign(assigns, :rounds, bracket)
@@ -40,7 +41,7 @@ defmodule DanceYourStyleWeb.BracketLive do
             battle spider
           </h1>
           <p class="mt-4 max-w-2xl text-[15px] leading-7 text-ink-muted">
-            automatic bracket progression. select a battle for transparent vote detail.
+            top {Map.get(@event, :participant_count, 16)} knockout. automatic progression, byes, ordered battles. select a battle for vote transparency.
           </p>
         </div>
         <.link
@@ -52,7 +53,10 @@ defmodule DanceYourStyleWeb.BracketLive do
       </div>
 
       <div class="mt-10 overflow-x-auto">
-        <div class="grid min-w-[980px] grid-cols-4 gap-6">
+        <div
+          class="grid min-w-[980px] gap-6"
+          style={"grid-template-columns: repeat(#{max(length(@rounds),1)}, minmax(0,1fr));"}
+        >
           <section :for={{round, matches} <- @rounds} aria-label={Battle.round_label(round)}>
             <p class="mb-4 text-[13px] font-medium tracking-[0.08em] text-ink-muted">
               {Battle.round_label(round)}
@@ -69,8 +73,8 @@ defmodule DanceYourStyleWeb.BracketLive do
                 ]}
               >
                 <div class="flex items-center justify-between gap-4 text-[13px] text-ink-muted">
-                  <span>battle {match.slot}</span>
-                  <span>{match.status}</span>
+                  <span>battle {match.order}</span>
+                  <span>{if bye_match?(match), do: "bye", else: match.status}</span>
                 </div>
                 <div class="mt-3 space-y-2 text-sm">
                   <.bracket_row
@@ -113,12 +117,26 @@ defmodule DanceYourStyleWeb.BracketLive do
         "truncate",
         @winner && @color == "red" && "text-red-side",
         @winner && @color == "blue" && "text-blue-side",
-        !@winner && "text-ink"
+        @dancer.id == "bye" && "text-ink-subtle",
+        !@winner && @dancer.id != "bye" && "text-ink"
       ]}>
         {@dancer.name}
       </span>
-      <span class="tabular-nums text-ink-muted">{@votes}</span>
+      <span class="tabular-nums text-ink-muted">{if @dancer.id == "bye", do: "-", else: @votes}</span>
     </div>
     """
   end
+
+  defp round_order(bracket) do
+    bracket
+    |> Enum.map(& &1.round)
+    |> Enum.uniq()
+    |> Enum.sort_by(fn r ->
+      bracket |> Enum.filter(&(&1.round == r)) |> Enum.map(& &1.order) |> Enum.min(fn -> 0 end)
+    end)
+  end
+
+  defp bye_match?(%{red: %{id: "bye"}}), do: true
+  defp bye_match?(%{blue: %{id: "bye"}}), do: true
+  defp bye_match?(_), do: false
 end

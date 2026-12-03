@@ -15,11 +15,18 @@ defmodule DanceYourStyleWeb.ControlLive do
      |> assign(:event, event)
      |> assign(:display_name, session["display_name"] || "operator")
      |> assign(:theme_colors, Battle.theme_colors())
+     |> assign(:participant_count, to_string(Map.get(event, :participant_count, 16)))
      |> assign(:page_title, "control")}
   end
 
   @impl true
-  def handle_info({:event_updated, event}, socket), do: {:noreply, assign(socket, :event, event)}
+  def handle_info({:event_updated, event}, socket) do
+    {:noreply,
+     assign(socket,
+       event: event,
+       participant_count: to_string(Map.get(event, :participant_count, 16))
+     )}
+  end
 
   @impl true
   def handle_event("start_event", _, socket),
@@ -43,6 +50,7 @@ defmodule DanceYourStyleWeb.ControlLive do
   def handle_event("simulate", _, socket) do
     red = Enum.random(20..120)
     blue = Enum.random(20..120)
+    blue = if blue == red, do: blue + 1, else: blue
     {:noreply, assign(socket, :event, EventServer.simulate_votes(red, blue))}
   end
 
@@ -65,6 +73,16 @@ defmodule DanceYourStyleWeb.ControlLive do
     {:noreply, assign(socket, :event, EventServer.set_theme(%{"mode" => mode, "color" => color}))}
   end
 
+  def handle_event("create_event", %{"count" => count}, socket) do
+    count =
+      case Integer.parse(to_string(count)) do
+        {n, _} -> n
+        _ -> 16
+      end
+
+    {:noreply, assign(socket, :event, EventServer.create_event(count))}
+  end
+
   @impl true
   def render(assigns) do
     assigns = assign(assigns, :match, Battle.current_match(assigns.event))
@@ -79,7 +97,7 @@ defmodule DanceYourStyleWeb.ControlLive do
             run the battle
           </h1>
           <p class="mt-4 max-w-2xl text-[15px] leading-7 text-ink-muted">
-            signed in as {@display_name}. control the stage, open crowd voting, reveal the result, and advance the bracket.
+            signed in as {@display_name}. control stage, voting, reveal, bracket progression, and templates.
           </p>
 
           <div class="mt-10 border-y border-line">
@@ -118,12 +136,46 @@ defmodule DanceYourStyleWeb.ControlLive do
           <div class="mt-8 grid gap-8 sm:grid-cols-3">
             <.fact label="track" value={track_value(@match)} />
             <.fact label="progress" value={"#{@progress.done} / #{@progress.total} battles"} />
-            <.fact label="history" value={"#{length(@event.history)} decided"} />
+            <.fact label="template" value={"top #{Map.get(@event, :participant_count, 16)}"} />
           </div>
         </section>
 
         <aside class="border-t border-line pt-8 lg:border-l lg:border-t-0 lg:pl-16 lg:pt-0">
-          <p class="text-[13px] font-medium tracking-[0.08em] text-ink-muted">actions</p>
+          <p class="text-[13px] font-medium tracking-[0.08em] text-ink-muted">knockout template</p>
+          <div class="mt-4 space-y-4">
+            <form phx-submit="create_event" class="flex items-end gap-3">
+              <div class="flex-1">
+                <label for="count" class="mb-2 block text-[13px] text-ink-muted">
+                  dancers (2-64, odd/even ok)
+                </label>
+                <input
+                  id="count"
+                  name="count"
+                  type="number"
+                  min="2"
+                  max="64"
+                  value={@participant_count}
+                  class="h-11 w-full border border-line-strong bg-transparent px-3 text-sm text-ink"
+                />
+              </div>
+              <.button type="submit" variant="outline">create</.button>
+            </form>
+            <div class="flex flex-wrap gap-2">
+              <.button
+                :for={n <- [4, 8, 16, 32, 64]}
+                phx-click="create_event"
+                phx-value-count={n}
+                variant={
+                  if(Map.get(@event, :participant_count, 16) == n, do: "primary", else: "outline")
+                }
+                size="sm"
+              >
+                top {n}
+              </.button>
+            </div>
+          </div>
+
+          <p class="mt-10 text-[13px] font-medium tracking-[0.08em] text-ink-muted">actions</p>
           <div class="mt-6 grid gap-3">
             <.button :if={@event.phase == :lobby} phx-click="start_event">start event</.button>
             <.button :if={@event.phase == :battle} phx-click="start_voting">open crowd vote</.button>
@@ -289,21 +341,24 @@ defmodule DanceYourStyleWeb.ControlLive do
     EventServer.start_event()
     Process.sleep(250)
 
-    Enum.each(1..15, fn _ ->
+    Enum.each(1..200, fn _ ->
       state = EventServer.get_state()
 
       if state.phase != :finished do
-        EventServer.start_voting()
-        Process.sleep(200)
+        if state.phase == :lobby, do: EventServer.start_event()
+        state = EventServer.get_state()
+
+        if state.phase == :battle, do: EventServer.start_voting()
+        Process.sleep(120)
         red = Enum.random(30..140)
         blue = Enum.random(30..140)
         blue = if blue == red, do: blue + 1, else: blue
         EventServer.simulate_votes(red, blue)
-        Process.sleep(250)
+        Process.sleep(120)
         EventServer.reveal()
-        Process.sleep(350)
+        Process.sleep(120)
         EventServer.lock_result()
-        Process.sleep(250)
+        Process.sleep(120)
       end
     end)
   end

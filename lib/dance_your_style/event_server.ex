@@ -24,6 +24,10 @@ defmodule DanceYourStyle.EventServer do
   def reset_votes, do: GenServer.call(@name, :reset_votes)
   def simulate_votes(red, blue), do: GenServer.call(@name, {:simulate, red, blue})
   def set_theme(attrs), do: GenServer.call(@name, {:set_theme, attrs})
+
+  def create_event(participant_count),
+    do: GenServer.call(@name, {:create_event, participant_count})
+
   def reset_event, do: GenServer.call(@name, :reset)
 
   @impl true
@@ -51,7 +55,8 @@ defmodule DanceYourStyle.EventServer do
   defp apply_action(:reset_votes, state), do: Battle.reset_votes(state)
   defp apply_action({:simulate, red, blue}, state), do: Battle.simulate_votes(state, red, blue)
   defp apply_action({:set_theme, attrs}, state), do: Battle.set_theme(state, attrs)
-  defp apply_action(:reset, _state), do: Battle.new_event()
+  defp apply_action({:create_event, n}, _state), do: Battle.new_event(n)
+  defp apply_action(:reset, state), do: Battle.new_event(Map.get(state, :participant_count, 16))
 
   defp broadcast(state) do
     Phoenix.PubSub.broadcast(DanceYourStyle.PubSub, @topic, {:event_updated, state})

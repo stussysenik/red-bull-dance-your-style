@@ -37,7 +37,9 @@ defmodule DanceYourStyleWeb.BattleLive do
               {@match.red.name} vs {@match.blue.name}
             </h1>
             <p class="mt-4 text-[15px] leading-7 text-ink-muted">
-              {Battle.round_label(@match.round)} · {@match.status} · {track_value(@match)}
+              battle {@match.order} · {Battle.round_label(@match.round)} · {@match.status} · {track_value(
+                @match
+              )}
             </p>
           </div>
           <.link
@@ -67,7 +69,11 @@ defmodule DanceYourStyleWeb.BattleLive do
           <p class="text-[13px] font-medium tracking-[0.08em] text-ink-muted">transparent vote log</p>
           <div class="mt-4 border border-line">
             <div :if={@votes == []} class="px-4 py-6 text-sm text-ink-muted">
-              no individual votes recorded for this battle. simulated totals may not include voter identities.
+              <%= if bye_match?(@match) do %>
+                bye — no votes.
+              <% else %>
+                no individual votes recorded for this battle. simulated totals may not include voter identities.
+              <% end %>
             </div>
             <ul :if={@votes != []} class="divide-y divide-line">
               <li
@@ -137,4 +143,7 @@ defmodule DanceYourStyleWeb.BattleLive do
 
   defp track_value(%{beat: nil}), do: "waiting for dj"
   defp track_value(%{beat: beat}), do: "#{beat.title} · #{beat.genre}"
+  defp bye_match?(%{red: %{id: "bye"}}), do: true
+  defp bye_match?(%{blue: %{id: "bye"}}), do: true
+  defp bye_match?(_), do: false
 end

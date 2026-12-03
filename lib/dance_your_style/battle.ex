@@ -12,7 +12,7 @@ defmodule DanceYourStyle.Battle do
     %{title: "drum and bass rush", genre: "drum and bass"}
   ]
 
-  @dancers [
+  @roster [
     %{id: "d1", name: "aya", style: "popping", city: "tokyo"},
     %{id: "d2", name: "milo", style: "hip-hop", city: "paris"},
     %{id: "d3", name: "nox", style: "locking", city: "london"},
@@ -28,7 +28,55 @@ defmodule DanceYourStyle.Battle do
     %{id: "d13", name: "noa", style: "locking", city: "amsterdam"},
     %{id: "d14", name: "vega", style: "waacking", city: "barcelona"},
     %{id: "d15", name: "ash", style: "krump", city: "chicago"},
-    %{id: "d16", name: "sable", style: "house", city: "toronto"}
+    %{id: "d16", name: "sable", style: "house", city: "toronto"},
+    %{id: "d17", name: "kei", style: "popping", city: "kyoto"},
+    %{id: "d18", name: "remy", style: "hip-hop", city: "marseille"},
+    %{id: "d19", name: "sol", style: "house", city: "lisbon"},
+    %{id: "d20", name: "tala", style: "waacking", city: "manila"},
+    %{id: "d21", name: "nico", style: "breaking", city: "rome"},
+    %{id: "d22", name: "aria", style: "locking", city: "stockholm"},
+    %{id: "d23", name: "zen", style: "krump", city: "detroit"},
+    %{id: "d24", name: "mika", style: "voguing", city: "helsinki"},
+    %{id: "d25", name: "leo", style: "popping", city: "mexico city"},
+    %{id: "d26", name: "sky", style: "hip-hop", city: "atlanta"},
+    %{id: "d27", name: "ren", style: "house", city: "taipei"},
+    %{id: "d28", name: "finn", style: "breaking", city: "dublin"},
+    %{id: "d29", name: "nia", style: "waacking", city: "lagos"},
+    %{id: "d30", name: "omar", style: "locking", city: "cairo"},
+    %{id: "d31", name: "yuki", style: "popping", city: "sapporo"},
+    %{id: "d32", name: "bea", style: "house", city: "buenos aires"},
+    %{id: "d33", name: "jax", style: "hip-hop", city: "houston"},
+    %{id: "d34", name: "luz", style: "breaking", city: "bogota"},
+    %{id: "d35", name: "koda", style: "krump", city: "oakland"},
+    %{id: "d36", name: "ivy", style: "voguing", city: "miami"},
+    %{id: "d37", name: "max", style: "locking", city: "vienna"},
+    %{id: "d38", name: "suki", style: "waacking", city: "bangkok"},
+    %{id: "d39", name: "ori", style: "popping", city: "tel aviv"},
+    %{id: "d40", name: "hana", style: "house", city: "oslo"},
+    %{id: "d41", name: "cyrus", style: "hip-hop", city: "toronto"},
+    %{id: "d42", name: "jin", style: "breaking", city: "busan"},
+    %{id: "d43", name: "mara", style: "krump", city: "cape town"},
+    %{id: "d44", name: "pax", style: "locking", city: "prague"},
+    %{id: "d45", name: "elle", style: "waacking", city: "paris"},
+    %{id: "d46", name: "ronin", style: "popping", city: "kyiv"},
+    %{id: "d47", name: "sage", style: "house", city: "austin"},
+    %{id: "d48", name: "toby", style: "breaking", city: "manchester"},
+    %{id: "d49", name: "zara", style: "hip-hop", city: "dubai"},
+    %{id: "d50", name: "kye", style: "voguing", city: "new orleans"},
+    %{id: "d51", name: "uma", style: "locking", city: "mumbai"},
+    %{id: "d52", name: "dex", style: "krump", city: "philadelphia"},
+    %{id: "d53", name: "lena", style: "waacking", city: "warsaw"},
+    %{id: "d54", name: "fox", style: "popping", city: "vancouver"},
+    %{id: "d55", name: "rio2", style: "house", city: "rio de janeiro"},
+    %{id: "d56", name: "noor", style: "breaking", city: "casablanca"},
+    %{id: "d57", name: "ace", style: "hip-hop", city: "seattle"},
+    %{id: "d58", name: "mimi", style: "voguing", city: "singapore"},
+    %{id: "d59", name: "hugo", style: "locking", city: "madrid"},
+    %{id: "d60", name: "kali", style: "krump", city: "nairobi"},
+    %{id: "d61", name: "vera", style: "waacking", city: "bucharest"},
+    %{id: "d62", name: "oz", style: "popping", city: "melbourne"},
+    %{id: "d63", name: "dane", style: "house", city: "copenhagen"},
+    %{id: "d64", name: "luna", style: "breaking", city: "santiago"}
   ]
 
   @theme_colors [
@@ -40,31 +88,42 @@ defmodule DanceYourStyle.Battle do
     %{id: "slate", label: "slate", hex: "#5f6f85"}
   ]
 
-  def new_event do
-    bracket = initial_bracket()
+  def new_event(participant_count \\ 16)
+  def new_event(opts) when is_list(opts), do: new_event(Keyword.get(opts, :participants, 16))
 
-    %{
+  def new_event(participant_count) when is_integer(participant_count) do
+    count = participant_count |> max(2) |> min(64)
+    dancers = build_dancers(count)
+    {round, matches} = initial_round(dancers)
+
+    event = %{
       id: "dys-2026",
       name: "red bull dance your style",
       phase: :lobby,
-      round: :round_of_16,
-      bracket: bracket,
-      current_match_id: hd(bracket).id,
+      round: round,
+      bracket: matches,
+      current_match_id: nil,
       beats: @beats,
       history: [],
       winner: nil,
       voters: %{},
-      theme: %{mode: "system", color: "ember"}
+      theme: %{mode: "system", color: "ember"},
+      participant_count: count
     }
+
+    event
+    |> resolve_byes()
+    |> ensure_current_match()
   end
 
-  def dancers, do: @dancers
+  def dancers, do: @roster
   def beats, do: @beats
   def theme_colors, do: @theme_colors
 
-  def current_match(%{bracket: bracket, current_match_id: id}) do
-    Enum.find(bracket, &(&1.id == id))
-  end
+  def current_match(%{bracket: bracket, current_match_id: nil}), do: first_playable(bracket)
+
+  def current_match(%{bracket: bracket, current_match_id: id}),
+    do: Enum.find(bracket, &(&1.id == id))
 
   def start_event(%{phase: :lobby} = event) do
     event |> Map.put(:phase, :battle) |> assign_match_beat()
@@ -81,6 +140,7 @@ defmodule DanceYourStyle.Battle do
       when side in [:red, :blue] and is_binary(voter_id) do
     with %{phase: :voting} = event <- event,
          match when not is_nil(match) <- current_match(event),
+         false <- bye_match?(match),
          nil <- get_in(event, [:voters, match.id, voter_id]) do
       key = if(side == :red, do: :red_votes, else: :blue_votes)
       voter = %{id: voter_id, name: clean_name(display_name), side: side, at: now_iso()}
@@ -159,16 +219,20 @@ defmodule DanceYourStyle.Battle do
         event
 
       match ->
-        event
-        |> update_match(match.id, %{
-          match
-          | red_votes: 0,
-            blue_votes: 0,
-            status: :voting,
-            winner_id: nil
-        })
-        |> Map.put(:phase, :voting)
-        |> put_in([:voters, match.id], %{})
+        if bye_match?(match) do
+          event
+        else
+          event
+          |> update_match(match.id, %{
+            match
+            | red_votes: 0,
+              blue_votes: 0,
+              status: :voting,
+              winner_id: nil
+          })
+          |> Map.put(:phase, :voting)
+          |> put_in([:voters, match.id], %{})
+        end
     end
   end
 
@@ -181,13 +245,17 @@ defmodule DanceYourStyle.Battle do
         event
 
       match ->
-        red_votes = max(red_votes, 0)
-        blue_votes = max(blue_votes, 0)
-        voters = simulated_voters(match.id, red_votes, blue_votes)
+        if bye_match?(match) do
+          event
+        else
+          red_votes = max(red_votes, 0)
+          blue_votes = max(blue_votes, 0)
+          voters = simulated_voters(match.id, red_votes, blue_votes)
 
-        %{event | phase: :voting}
-        |> update_match(match.id, %{match | red_votes: red_votes, blue_votes: blue_votes})
-        |> put_in([:voters, match.id], voters)
+          %{event | phase: :voting}
+          |> update_match(match.id, %{match | red_votes: red_votes, blue_votes: blue_votes})
+          |> put_in([:voters, match.id], voters)
+        end
     end
   end
 
@@ -198,8 +266,9 @@ defmodule DanceYourStyle.Battle do
   end
 
   def progress(%{bracket: bracket}) do
-    total = length(bracket)
-    done = Enum.count(bracket, &(&1.status == :resolved))
+    playable = Enum.reject(bracket, &bye_match?/1)
+    total = length(playable)
+    done = Enum.count(playable, &(&1.status == :resolved))
     %{done: done, total: total}
   end
 
@@ -214,6 +283,7 @@ defmodule DanceYourStyle.Battle do
         theme: event.theme,
         winner: event.winner,
         progress: progress(event),
+        participant_count: Map.get(event, :participant_count, 16),
         current_match: export_match(current_match(event), event),
         bracket: Enum.map(event.bracket, &export_match(&1, event)),
         history: Enum.map(event.history, &export_history/1)
@@ -221,10 +291,19 @@ defmodule DanceYourStyle.Battle do
     }
   end
 
-  def round_label(:round_of_16), do: "round of 16"
-  def round_label(:quarterfinal), do: "quarterfinal"
-  def round_label(:semifinal), do: "semifinal"
   def round_label(:final), do: "final"
+  def round_label(:semifinal), do: "semifinal"
+  def round_label(:quarterfinal), do: "quarterfinal"
+  def round_label(:round_of_16), do: "round of 16"
+
+  def round_label(round) when is_atom(round) do
+    case Atom.to_string(round) do
+      "round_of_" <> n -> "round of #{n}"
+      other -> String.replace(other, "_", " ")
+    end
+  end
+
+  def round_label(other), do: to_string(other)
 
   def phase_label(:lobby), do: "lobby"
   def phase_label(:battle), do: "battle"
@@ -257,17 +336,20 @@ defmodule DanceYourStyle.Battle do
   defp advance(event, winner) do
     next_pending =
       event.bracket
-      |> Enum.filter(&(&1.status == :pending and &1.id != event.current_match_id))
-      |> Enum.sort_by(& &1.slot)
-      |> List.first()
+      |> Enum.filter(
+        &(&1.status == :pending and &1.id != event.current_match_id and not bye_match?(&1))
+      )
+      |> Enum.sort_by(& &1.order)
 
     cond do
       event.round == :final ->
         %{event | phase: :finished, winner: winner}
 
-      next_pending ->
+      next_pending != [] ->
+        next = hd(next_pending)
+
         event
-        |> Map.put(:current_match_id, next_pending.id)
+        |> Map.put(:current_match_id, next.id)
         |> Map.put(:phase, :battle)
         |> assign_match_beat()
 
@@ -277,51 +359,78 @@ defmodule DanceYourStyle.Battle do
   end
 
   defp build_next_round(event, last_winner) do
-    next_round = next_round(event.round)
+    current_round_matches =
+      event.bracket |> Enum.filter(&(&1.round == event.round)) |> Enum.sort_by(& &1.slot)
 
     winners =
-      event.bracket
-      |> Enum.filter(&(&1.round == event.round and &1.status == :resolved))
-      |> Enum.sort_by(& &1.slot)
-      |> Enum.map(fn m -> Enum.find([m.red, m.blue], &(&1.id == m.winner_id)) end)
-      |> Kernel.++([last_winner])
-      |> Enum.uniq_by(& &1.id)
+      current_round_matches
+      |> Enum.map(fn m -> Enum.find([m.red, m.blue], &(&1 && &1.id == m.winner_id)) end)
+      |> Enum.reject(&is_nil/1)
 
-    new_matches =
-      winners
-      |> Enum.chunk_every(2)
-      |> Enum.with_index(1)
-      |> Enum.map(fn {[red, blue], idx} ->
-        %{
-          id: "#{next_round}-#{idx}",
-          round: next_round,
-          slot: idx,
-          red: red,
-          blue: blue,
-          red_votes: 0,
-          blue_votes: 0,
-          beat: nil,
-          status: :pending,
-          winner_id: nil
-        }
-      end)
+    winners = if last_winner in winners, do: winners, else: winners ++ [last_winner]
+    winners = Enum.uniq_by(winners, & &1.id)
 
-    first = hd(new_matches)
+    cond do
+      length(winners) <= 1 ->
+        %{event | phase: :finished, winner: List.first(winners) || last_winner}
 
-    %{
-      event
-      | bracket: event.bracket ++ new_matches,
-        round: next_round,
-        current_match_id: first.id,
-        phase: :battle
-    }
-    |> assign_match_beat()
+      true ->
+        next_round = round_name(length(winners))
+        start_order = (Enum.map(event.bracket, & &1.order) |> Enum.max(fn -> 0 end)) + 1
+
+        new_matches =
+          winners
+          |> Enum.chunk_every(2)
+          |> Enum.with_index()
+          |> Enum.map(fn {pair, idx} ->
+            build_match(next_round, idx + 1, start_order + idx, pair)
+          end)
+
+        {new_matches, auto_winners} = resolve_bye_matches(new_matches)
+
+        event =
+          Enum.reduce(
+            auto_winners,
+            %{event | bracket: event.bracket ++ new_matches, round: next_round},
+            fn {match, winner}, acc ->
+              acc
+              |> Map.update!(:history, fn h ->
+                [
+                  %{
+                    match_id: match.id,
+                    winner: winner,
+                    loser: bye_dancer(),
+                    round: match.round,
+                    red_votes: 0,
+                    blue_votes: 0,
+                    votes: [],
+                    beat: nil,
+                    kind: :bye
+                  }
+                  | h
+                ]
+              end)
+            end
+          )
+
+        next_playable = first_playable(new_matches)
+
+        cond do
+          next_playable ->
+            event
+            |> Map.put(:current_match_id, next_playable.id)
+            |> Map.put(:phase, :battle)
+            |> assign_match_beat()
+
+          auto_winners != [] ->
+            {last_bye_match, last_bye_winner} = List.last(auto_winners)
+            advance(%{event | current_match_id: last_bye_match.id}, last_bye_winner)
+
+          true ->
+            %{event | phase: :finished, winner: last_winner}
+        end
+    end
   end
-
-  defp next_round(:round_of_16), do: :quarterfinal
-  defp next_round(:quarterfinal), do: :semifinal
-  defp next_round(:semifinal), do: :final
-  defp next_round(:final), do: :final
 
   defp assign_match_beat(event) do
     case current_match(event) do
@@ -329,14 +438,18 @@ defmodule DanceYourStyle.Battle do
         event
 
       match ->
-        update_match(event, match.id, %{
-          match
-          | beat: Enum.random(@beats),
-            status: :battle,
-            red_votes: 0,
-            blue_votes: 0,
-            winner_id: nil
-        })
+        if bye_match?(match) or match.status == :resolved do
+          event
+        else
+          update_match(event, match.id, %{
+            match
+            | beat: Enum.random(@beats),
+              status: :battle,
+              red_votes: 0,
+              blue_votes: 0,
+              winner_id: nil
+          })
+        end
     end
   end
 
@@ -349,24 +462,148 @@ defmodule DanceYourStyle.Battle do
     }
   end
 
-  defp initial_bracket do
-    @dancers
-    |> Enum.chunk_every(2)
-    |> Enum.with_index(1)
-    |> Enum.map(fn {[red, blue], idx} ->
-      %{
-        id: "r16-#{idx}",
-        round: :round_of_16,
-        slot: idx,
-        red: red,
-        blue: blue,
-        red_votes: 0,
-        blue_votes: 0,
-        beat: nil,
-        status: :pending,
-        winner_id: nil
-      }
+  defp initial_round(dancers) do
+    count = length(dancers)
+    round = round_name(count)
+
+    matches =
+      dancers
+      |> Enum.chunk_every(2)
+      |> Enum.with_index(1)
+      |> Enum.map(fn {pair, idx} -> build_match(round, idx, idx, pair) end)
+
+    {round, matches}
+  end
+
+  defp build_match(round, slot, order, [red, blue]), do: match_map(round, slot, order, red, blue)
+
+  defp build_match(round, slot, order, [red]),
+    do: match_map(round, slot, order, red, bye_dancer())
+
+  defp match_map(round, slot, order, red, blue) do
+    %{
+      id: "#{round}-#{slot}",
+      round: round,
+      slot: slot,
+      order: order,
+      red: red,
+      blue: blue,
+      red_votes: 0,
+      blue_votes: 0,
+      beat: nil,
+      status: :pending,
+      winner_id: nil
+    }
+  end
+
+  defp resolve_byes(event) do
+    {bracket, auto_winners} = resolve_bye_matches(event.bracket)
+
+    event =
+      Enum.reduce(auto_winners, %{event | bracket: bracket}, fn {match, winner}, acc ->
+        acc
+        |> Map.update!(:history, fn h ->
+          [
+            %{
+              match_id: match.id,
+              winner: winner,
+              loser: bye_dancer(),
+              round: match.round,
+              red_votes: 0,
+              blue_votes: 0,
+              votes: [],
+              beat: nil,
+              kind: :bye
+            }
+            | h
+          ]
+        end)
+      end)
+
+    case first_playable(event.bracket) do
+      nil ->
+        winner =
+          auto_winners
+          |> List.last()
+          |> case do
+            {_, w} -> w
+            _ -> nil
+          end
+
+        %{event | phase: :finished, winner: winner}
+
+      _ ->
+        event
+    end
+  end
+
+  defp resolve_bye_matches(matches) do
+    Enum.map_reduce(matches, [], fn match, acc ->
+      cond do
+        bye_match?(match) and is_nil(match.winner_id) ->
+          winner = if match.red.id == "bye", do: match.blue, else: match.red
+          resolved = %{match | winner_id: winner.id, status: :resolved}
+          {resolved, acc ++ [{resolved, winner}]}
+
+        true ->
+          {match, acc}
+      end
     end)
+  end
+
+  defp first_playable(bracket) do
+    bracket
+    |> Enum.filter(&(&1.status in [:pending, :battle, :voting, :revealed] and not bye_match?(&1)))
+    |> Enum.sort_by(& &1.order)
+    |> List.first()
+  end
+
+  defp ensure_current_match(%{phase: :finished} = event), do: event
+
+  defp ensure_current_match(event) do
+    case current_match(event) do
+      %{status: status} = match
+      when status in [:pending, :battle, :voting, :revealed] and not is_nil(match) ->
+        if bye_match?(match), do: pick_next(event), else: %{event | current_match_id: match.id}
+
+      _ ->
+        pick_next(event)
+    end
+  end
+
+  defp pick_next(event) do
+    case first_playable(event.bracket) do
+      nil -> %{event | current_match_id: nil}
+      match -> %{event | current_match_id: match.id}
+    end
+  end
+
+  defp bye_match?(%{red: %{id: "bye"}}), do: true
+  defp bye_match?(%{blue: %{id: "bye"}}), do: true
+  defp bye_match?(_), do: false
+
+  defp bye_dancer, do: %{id: "bye", name: "bye", style: "-", city: "-"}
+
+  defp round_name(n) when n <= 2, do: :final
+  defp round_name(n) when n <= 4, do: :semifinal
+  defp round_name(n) when n <= 8, do: :quarterfinal
+  defp round_name(n) when n <= 16, do: :round_of_16
+  defp round_name(n), do: String.to_atom("round_of_#{next_pow2(n)}")
+
+  defp next_pow2(n), do: next_pow2(n, 1)
+  defp next_pow2(n, p) when p >= n, do: p
+  defp next_pow2(n, p), do: next_pow2(n, p * 2)
+
+  defp build_dancers(count) when count <= length(@roster), do: Enum.take(@roster, count)
+
+  defp build_dancers(count) do
+    base = @roster
+
+    extra =
+      for i <- (length(base) + 1)..count,
+          do: %{id: "d#{i}", name: "dancer #{i}", style: "freestyle", city: "world"}
+
+    base ++ extra
   end
 
   defp normalize_mode(mode) when mode in ["system", "light", "dark"], do: mode
@@ -374,17 +611,6 @@ defmodule DanceYourStyle.Battle do
 
   defp normalize_color(color) do
     if Enum.any?(@theme_colors, &(&1.id == color)), do: color, else: "ember"
-  end
-
-  defp clean_name(name) do
-    name
-    |> to_string()
-    |> String.trim()
-    |> String.slice(0, 24)
-    |> case do
-      "" -> "guest"
-      n -> n
-    end
   end
 
   defp simulated_voters(match_id, red_votes, blue_votes) do
@@ -407,6 +633,17 @@ defmodule DanceYourStyle.Battle do
          at: at
        }}
     end)
+  end
+
+  defp clean_name(name) do
+    name
+    |> to_string()
+    |> String.trim()
+    |> String.slice(0, 24)
+    |> case do
+      "" -> "guest"
+      n -> n
+    end
   end
 
   defp now_iso, do: DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()

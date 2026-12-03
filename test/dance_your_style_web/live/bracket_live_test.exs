@@ -21,7 +21,7 @@ defmodule DanceYourStyleWeb.BracketLiveTest do
     {:ok, view, _} = live(conn, ~p"/bracket")
     assert has_element?(view, "h1", "battle spider")
 
-    {:ok, battle_view, _} = live(conn, ~p"/battles/r16-1")
+    {:ok, battle_view, _} = live(conn, ~p"/battles/round_of_16-1")
     assert has_element?(battle_view, "p", "transparent vote log")
     assert has_element?(battle_view, "span", "sam")
   end
