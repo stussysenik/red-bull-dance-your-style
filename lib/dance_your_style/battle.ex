@@ -94,7 +94,8 @@ defmodule DanceYourStyle.Battle do
   def new_event(participant_count) when is_integer(participant_count) do
     count = participant_count |> max(2) |> min(64)
     dancers = build_dancers(count)
-    {round, matches} = initial_round(dancers)
+    plan = bracket_plan(count)
+    {round, matches} = initial_round(dancers, plan)
 
     event = %{
       id: "dys-2026",
@@ -108,7 +109,8 @@ defmodule DanceYourStyle.Battle do
       winner: nil,
       voters: %{},
       theme: %{mode: "system", color: "ember"},
-      participant_count: count
+      participant_count: count,
+      bracket_plan: plan
     }
 
     event
@@ -130,9 +132,12 @@ defmodule DanceYourStyle.Battle do
       (event[:bracket] || event["bracket"] || [])
       |> Enum.map(fn m -> Map.put_new(m, :order, Map.get(m, :slot, 0)) end)
 
+    count = event[:participant_count] || event["participant_count"] || 16
+
     event
     |> Map.put(:bracket, bracket)
-    |> Map.put_new(:participant_count, event[:participant_count] || 16)
+    |> Map.put(:participant_count, count)
+    |> Map.put_new(:bracket_plan, bracket_plan(count))
   end
 
   def normalize_event(event), do: event
@@ -296,6 +301,8 @@ defmodule DanceYourStyle.Battle do
         winner: event.winner,
         progress: progress(event),
         participant_count: Map.get(event, :participant_count, 16),
+        bracket_plan:
+          Map.get(event, :bracket_plan, bracket_plan(Map.get(event, :participant_count, 16))),
         current_match: export_match(current_match(event), event),
         bracket: Enum.map(event.bracket, &export_match(&1, event)),
         history: Enum.map(event.history, &export_history/1)
@@ -346,10 +353,13 @@ defmodule DanceYourStyle.Battle do
   end
 
   defp advance(event, winner) do
+    event = propagate_winner(event, event.current_match_id, winner)
+
     next_pending =
       event.bracket
       |> Enum.filter(
-        &(&1.status == :pending and &1.id != event.current_match_id and not bye_match?(&1))
+        &(&1.status == :pending and &1.id != event.current_match_id and not bye_match?(&1) and
+            not tbd_match?(&1))
       )
       |> Enum.sort_by(&match_order/1)
 
@@ -370,6 +380,27 @@ defmodule DanceYourStyle.Battle do
     end
   end
 
+  defp propagate_winner(event, match_id, winner) do
+    placeholder = "winner #{match_id}"
+    tid = "tbd-#{match_id}"
+
+    bracket =
+      Enum.map(event.bracket, fn m ->
+        cond do
+          m.id == match_id -> m
+          m.red.id == tid or m.red.name == placeholder -> %{m | red: winner}
+          m.blue.id == tid or m.blue.name == placeholder -> %{m | blue: winner}
+          true -> m
+        end
+      end)
+
+    %{event | bracket: bracket}
+  end
+
+  defp tbd_match?(%{red: %{id: "tbd-" <> _}}), do: true
+  defp tbd_match?(%{blue: %{id: "tbd-" <> _}}), do: true
+  defp tbd_match?(_), do: false
+
   defp build_next_round(event, last_winner) do
     current_round_matches =
       event.bracket |> Enum.filter(&(&1.round == event.round)) |> Enum.sort_by(& &1.slot)
@@ -388,61 +419,116 @@ defmodule DanceYourStyle.Battle do
 
       true ->
         next_round = round_name(length(winners))
-        start_order = (Enum.map(event.bracket, &match_order/1) |> Enum.max(fn -> 0 end)) + 1
+        existing = Enum.filter(event.bracket, &(&1.round == next_round))
 
-        new_matches =
-          winners
-          |> Enum.chunk_every(2)
-          |> Enum.with_index()
-          |> Enum.map(fn {pair, idx} ->
-            build_match(next_round, idx + 1, start_order + idx, pair)
-          end)
+        if existing != [] do
+          # prebuilt round (play-in -> main); fill placeholders and continue
+          event = %{event | round: next_round}
+          event = fill_round_placeholders(event, next_round, winners)
 
-        {new_matches, auto_winners} = resolve_bye_matches(new_matches)
+          next =
+            event.bracket
+            |> Enum.filter(
+              &(&1.round == next_round and &1.status in [:pending, :battle, :voting, :revealed] and
+                  not bye_match?(&1) and not tbd_match?(&1))
+            )
+            |> Enum.sort_by(&match_order/1)
+            |> List.first()
 
-        event =
-          Enum.reduce(
-            auto_winners,
-            %{event | bracket: event.bracket ++ new_matches, round: next_round},
-            fn {match, winner}, acc ->
-              acc
-              |> Map.update!(:history, fn h ->
-                [
-                  %{
-                    match_id: match.id,
-                    winner: winner,
-                    loser: bye_dancer(),
-                    round: match.round,
-                    red_votes: 0,
-                    blue_votes: 0,
-                    votes: [],
-                    beat: nil,
-                    kind: :bye
-                  }
-                  | h
-                ]
-              end)
-            end
-          )
+          cond do
+            next ->
+              event
+              |> Map.put(:current_match_id, next.id)
+              |> Map.put(:phase, :battle)
+              |> assign_match_beat()
 
-        next_playable = first_playable(new_matches)
+            true ->
+              build_next_round(event, last_winner)
+          end
+        else
+          start_order = (Enum.map(event.bracket, &match_order/1) |> Enum.max(fn -> 0 end)) + 1
 
-        cond do
-          next_playable ->
-            event
-            |> Map.put(:current_match_id, next_playable.id)
-            |> Map.put(:phase, :battle)
-            |> assign_match_beat()
+          new_matches =
+            winners
+            |> Enum.chunk_every(2)
+            |> Enum.with_index()
+            |> Enum.map(fn {pair, idx} ->
+              build_match(next_round, idx + 1, start_order + idx, pair)
+            end)
 
-          auto_winners != [] ->
-            {last_bye_match, last_bye_winner} = List.last(auto_winners)
-            advance(%{event | current_match_id: last_bye_match.id}, last_bye_winner)
+          {new_matches, auto_winners} = resolve_bye_matches(new_matches)
 
-          true ->
-            %{event | phase: :finished, winner: last_winner}
+          event =
+            Enum.reduce(
+              auto_winners,
+              %{event | bracket: event.bracket ++ new_matches, round: next_round},
+              fn {match, winner}, acc ->
+                acc
+                |> Map.update!(:history, fn h ->
+                  [
+                    %{
+                      match_id: match.id,
+                      winner: winner,
+                      loser: bye_dancer(),
+                      round: match.round,
+                      red_votes: 0,
+                      blue_votes: 0,
+                      votes: [],
+                      beat: nil,
+                      kind: :bye
+                    }
+                    | h
+                  ]
+                end)
+              end
+            )
+
+          next_playable = first_playable(new_matches)
+
+          cond do
+            next_playable ->
+              event
+              |> Map.put(:current_match_id, next_playable.id)
+              |> Map.put(:phase, :battle)
+              |> assign_match_beat()
+
+            auto_winners != [] ->
+              {last_bye_match, last_bye_winner} = List.last(auto_winners)
+              advance(%{event | current_match_id: last_bye_match.id}, last_bye_winner)
+
+            true ->
+              %{event | phase: :finished, winner: last_winner}
+          end
         end
     end
   end
+
+  defp fill_round_placeholders(event, round, winners) do
+    matches = event.bracket |> Enum.filter(&(&1.round == round)) |> Enum.sort_by(& &1.slot)
+    # fill tbd placeholders by winner order
+    {updated, _} =
+      Enum.map_reduce(matches, winners, fn m, ws ->
+        {m2, ws2} = fill_match_tbd(m, ws)
+        {m2, ws2}
+      end)
+
+    Enum.reduce(updated, event, fn m, acc -> replace_match(acc, m) end)
+  end
+
+  defp fill_match_tbd(match, winners) do
+    {red, winners} =
+      if tbd_dancer?(match.red), do: {hd(winners), tl(winners)}, else: {match.red, winners}
+
+    {blue, winners} =
+      if tbd_dancer?(match.blue) and winners != [],
+        do: {hd(winners), tl(winners)},
+        else: {match.blue, winners}
+
+    {%{match | red: red, blue: blue}, winners}
+  end
+
+  defp tbd_dancer?(%{id: "tbd-" <> _}), do: true
+  defp tbd_dancer?(_), do: false
 
   defp assign_match_beat(event) do
     case current_match(event) do
@@ -474,9 +560,27 @@ defmodule DanceYourStyle.Battle do
     }
   end
 
-  defp initial_round(dancers) do
-    count = length(dancers)
-    round = round_name(count)
+  def bracket_plan(n) when is_integer(n) and n >= 2 do
+    p = highest_pow2(n)
+    play_in = n - p
+    byes = 2 * p - n
+    main_size = if play_in == 0, do: p, else: p
+    total = n - 1
+
+    %{
+      n: n,
+      p: p,
+      play_in_matches: play_in,
+      byes: byes,
+      main_bracket_size: main_size,
+      total_matches: total
+    }
+  end
+
+  def bracket_plan(_), do: bracket_plan(2)
+
+  defp initial_round(dancers, %{play_in_matches: 0, p: p}) do
+    round = round_name(p)
 
     matches =
       dancers
@@ -487,10 +591,55 @@ defmodule DanceYourStyle.Battle do
     {round, matches}
   end
 
+  defp initial_round(dancers, %{byes: b, play_in_matches: m, p: p}) do
+    play_in_round = :play_in
+    bye_seeds = Enum.take(dancers, b)
+    play_in_seeds = Enum.drop(dancers, b)
+
+    play_in_matches =
+      0..(m - 1)
+      |> Enum.map(fn i ->
+        left = Enum.at(play_in_seeds, i)
+        right = Enum.at(play_in_seeds, length(play_in_seeds) - 1 - i)
+        build_match(play_in_round, i + 1, i + 1, [left, right], "winner of play-in #{i + 1}")
+      end)
+
+    main_round = round_name(p)
+    start_order = m + 1
+    # slotting: byes take top seed slots in order; play-in winners fill remaining by play-in order
+    slots = build_main_slots(bye_seeds, play_in_matches, p)
+
+    main_matches =
+      slots
+      |> Enum.chunk_every(2)
+      |> Enum.with_index()
+      |> Enum.map(fn {pair, idx} ->
+        build_match(main_round, idx + 1, start_order + idx, pair)
+      end)
+
+    {play_in_round, play_in_matches ++ main_matches}
+  end
+
+  defp build_main_slots(bye_seeds, play_in_matches, p) do
+    # Standard: seed 1 gets bye slot 1, seed 2 gets bye slot 2 etc; play-in winners placed as lowest remaining seeds.
+    # For simplicity and clarity, preserve seed order: byes first, then play-in winner placeholders in play-in order.
+    bye_slots = Enum.map(bye_seeds, & &1)
+
+    play_in_slots =
+      Enum.map(play_in_matches, fn m ->
+        %{id: "tbd-#{m.id}", name: "winner #{m.order}", style: "tbd", city: "-"}
+      end)
+
+    (bye_slots ++ play_in_slots) |> Enum.take(p)
+  end
+
   defp build_match(round, slot, order, [red, blue]), do: match_map(round, slot, order, red, blue)
 
   defp build_match(round, slot, order, [red]),
     do: match_map(round, slot, order, red, bye_dancer())
+
+  defp build_match(round, slot, order, [red, blue], _label),
+    do: match_map(round, slot, order, red, blue)
 
   defp match_map(round, slot, order, red, blue) do
     %{
@@ -607,6 +756,10 @@ defmodule DanceYourStyle.Battle do
   defp next_pow2(n), do: next_pow2(n, 1)
   defp next_pow2(n, p) when p >= n, do: p
   defp next_pow2(n, p), do: next_pow2(n, p * 2)
+
+  defp highest_pow2(n), do: highest_pow2(n, 1)
+  defp highest_pow2(n, p) when p * 2 > n, do: p
+  defp highest_pow2(n, p), do: highest_pow2(n, p * 2)
 
   defp build_dancers(count) when count <= length(@roster), do: Enum.take(@roster, count)
 

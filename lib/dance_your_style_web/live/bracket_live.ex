@@ -34,6 +34,15 @@ defmodule DanceYourStyleWeb.BracketLive do
 
     assigns = assign(assigns, :rounds, bracket)
 
+    plan =
+      Map.get(
+        assigns.event,
+        :bracket_plan,
+        Battle.bracket_plan(Map.get(assigns.event, :participant_count, 16))
+      )
+
+    assigns = assign(assigns, :plan, plan)
+
     ~H"""
     <Layouts.app flash={@flash} event_theme={@event.theme} current_role={@current_role}>
       <div class="flex items-end justify-between gap-6">
@@ -43,7 +52,7 @@ defmodule DanceYourStyleWeb.BracketLive do
             battle spider
           </h1>
           <p class="mt-4 max-w-2xl text-[15px] leading-7 text-ink-muted">
-            top {Map.get(@event, :participant_count, 16)} knockout. automatic progression, byes, ordered battles. select a battle for vote transparency.
+            top {Map.get(@event, :participant_count, 16)} single elimination. play-ins reduce to nearest power of 2; byes reward top seeds. select a battle for vote transparency.
           </p>
         </div>
         <.link
@@ -54,7 +63,46 @@ defmodule DanceYourStyleWeb.BracketLive do
         </.link>
       </div>
 
+      <div class="mt-8 grid gap-4 border border-line bg-surface p-4 sm:grid-cols-5">
+        <.plan_stat label="participants" value={to_string(@plan.n)} />
+        <.plan_stat label="main bracket" value={to_string(@plan.p)} />
+        <.plan_stat label="play-ins" value={to_string(@plan.play_in_matches)} />
+        <.plan_stat label="byes" value={to_string(@plan.byes)} />
+        <.plan_stat label="total matches" value={to_string(@plan.total_matches)} />
+      </div>
+
+      <div class="mt-6 border border-line p-4">
+        <p class="text-[13px] font-medium tracking-[0.08em] text-ink-muted">bracket formula</p>
+        <p class="mt-3 text-sm leading-7 text-ink-muted">
+          N={@plan.n}, P={@plan.p} (largest power of 2 ≤ N). play-in matches M=N-P={@plan.play_in_matches}. byes B=2P-N={@plan.byes}. total matches N-1={@plan.total_matches}.
+        </p>
+        <p class="mt-2 text-sm leading-7 text-ink-muted">
+          top {@plan.byes} seeds get byes; remaining seeds play in (highest vs lowest). play-in winners fill main bracket slots.
+        </p>
+      </div>
+
+      <div class="mt-8 border border-line p-4">
+        <p class="text-[13px] font-medium tracking-[0.08em] text-ink-muted">event replay / order</p>
+        <div class="mt-4 space-y-2">
+          <.link
+            :for={{item, idx} <- Enum.with_index(Enum.reverse(@event.history), 1)}
+            navigate={~p"/battles/#{item.match_id}"}
+            class="flex items-center justify-between gap-4 border-b border-line py-2 text-sm last:border-b-0 hover:text-ink"
+          >
+            <span class="text-ink-muted">
+              {idx}. battle {item.match_id} · {Battle.round_label(item.round)}
+            </span>
+            <span class="text-ink">
+              {item.winner.name}
+              <span class="text-ink-muted">({item.red_votes}-{item.blue_votes})</span>
+            </span>
+          </.link>
+          <p :if={@event.history == []} class="text-sm text-ink-muted">no battles resolved yet.</p>
+        </div>
+      </div>
+
       <div class="mt-10 overflow-x-auto">
+        <p class="mb-4 text-[13px] font-medium tracking-[0.08em] text-ink-muted">bracket diagram</p>
         <div
           class="grid min-w-[980px] gap-6"
           style={"grid-template-columns: repeat(#{max(length(@rounds),1)}, minmax(0,1fr));"}
@@ -104,6 +152,18 @@ defmodule DanceYourStyleWeb.BracketLive do
         </div>
       </div>
     </Layouts.app>
+    """
+  end
+
+  attr :label, :string, required: true
+  attr :value, :string, required: true
+
+  defp plan_stat(assigns) do
+    ~H"""
+    <div>
+      <p class="text-[13px] text-ink-muted">{@label}</p>
+      <p class="mt-2 text-[22px] font-medium leading-none tracking-[-0.02em] text-ink">{@value}</p>
+    </div>
     """
   end
 

@@ -66,15 +66,16 @@ defmodule DanceYourStyle.BattleTest do
     assert length(exported.event.history) == 1
   end
 
-  test "supports odd participant counts with byes" do
+  test "supports odd participant counts with play-in formula" do
     event = Battle.new_event(5)
+    plan = DanceYourStyle.Battle.bracket_plan(5)
     assert event.participant_count == 5
-    assert Enum.any?(event.bracket, fn m -> m.red.id == "bye" or m.blue.id == "bye" end)
-
-    assert Enum.all?(
-             Enum.filter(event.bracket, fn m -> m.red.id == "bye" or m.blue.id == "bye" end),
-             &(&1.status == :resolved)
-           )
+    assert plan.p == 4
+    assert plan.play_in_matches == 1
+    assert plan.byes == 3
+    assert plan.total_matches == 4
+    assert Enum.any?(event.bracket, &(&1.round == :play_in))
+    refute Enum.any?(event.bracket, fn m -> m.red.id == "bye" or m.blue.id == "bye" end)
   end
 
   test "supports top32 template and numbered battles" do
