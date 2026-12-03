@@ -27,7 +27,7 @@ defmodule DanceYourStyleWeb.Layouts do
       <header class="border-b border-line">
         <div class="mx-auto flex h-14 max-w-[1120px] items-center justify-between px-6">
           <.link
-            navigate={~p"/"}
+            navigate={if @current_role, do: ~p"/", else: ~p"/login"}
             class="flex items-center gap-3 text-[13px] font-medium tracking-[0.08em] text-ink-muted"
           >
             <span class="inline-block h-2 w-2 rounded-full bg-accent" aria-hidden="true"></span>

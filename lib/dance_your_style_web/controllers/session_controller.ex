@@ -18,9 +18,11 @@ defmodule DanceYourStyleWeb.SessionController do
   end
 
   def create(conn, params) do
+    next = safe_next(params["next"]) || "/"
+
     conn
     |> put_flash(:error, "choose a role to continue")
-    |> redirect(to: ~p"/login?next=#{safe_next(params["next"])}")
+    |> redirect(to: ~p"/login?next=#{next}")
   end
 
   def delete(conn, _params) do

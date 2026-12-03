@@ -3,6 +3,7 @@ defmodule DanceYourStyleWeb.LoginLive do
 
   @impl true
   def mount(params, session, socket) do
+    signed_in? = is_binary(session["role"])
     next = params["next"] || "/"
     role = session["role"] || role_from_next(next)
 
@@ -11,6 +12,7 @@ defmodule DanceYourStyleWeb.LoginLive do
      |> assign(:page_title, "sign in")
      |> assign(:next, next)
      |> assign(:current_role, role)
+     |> assign(:signed_in?, signed_in?)
      |> assign(:display_name, session["display_name"] || "")}
   end
 
@@ -31,8 +33,16 @@ defmodule DanceYourStyleWeb.LoginLive do
           sign in
         </h1>
         <p class="mt-4 max-w-xl text-[15px] leading-7 text-ink-muted">
-          choose a device role. stage shows the battle, audience votes, control runs the event.
+          choose a device role. stage shows the battle, audience votes, control runs the event, admin gets all access.
         </p>
+
+        <div
+          :if={@signed_in?}
+          class="mt-6 border border-line bg-surface px-4 py-3 text-sm text-ink-muted"
+        >
+          signed in as <span class="text-ink">{@display_name}</span>
+          ({@current_role}). you can continue or sign out below.
+        </div>
 
         <form action={~p"/session"} method="post" class="mt-10 space-y-8">
           <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
@@ -106,7 +116,7 @@ defmodule DanceYourStyleWeb.LoginLive do
 
           <div class="flex items-center gap-3">
             <.button type="submit">continue</.button>
-            <.form :if={@current_role} for={%{}} action={~p"/session"} method="delete" class="inline">
+            <.form :if={@signed_in?} for={%{}} action={~p"/session"} method="delete" class="inline">
               <button type="submit" class="text-sm text-ink-muted hover:text-ink">sign out</button>
             </.form>
           </div>
