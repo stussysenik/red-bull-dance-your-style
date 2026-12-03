@@ -56,13 +56,14 @@ defmodule DanceYourStyleWeb.Layouts do
             >
               control
             </.link>
-            <.link
-              href={~p"/session"}
-              method="delete"
-              class="px-3 py-2 text-[13px] text-ink-muted transition hover:text-ink"
-            >
-              sign out
-            </.link>
+            <.form for={%{}} action={~p"/session"} method="delete" class="inline">
+              <button
+                type="submit"
+                class="px-3 py-2 text-[13px] text-ink-muted transition hover:text-ink"
+              >
+                sign out
+              </button>
+            </.form>
           </nav>
         </div>
       </header>

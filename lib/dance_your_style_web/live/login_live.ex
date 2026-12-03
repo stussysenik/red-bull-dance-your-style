@@ -94,9 +94,9 @@ defmodule DanceYourStyleWeb.LoginLive do
 
           <div class="flex items-center gap-3">
             <.button type="submit">continue</.button>
-            <.link href={~p"/session"} method="delete" class="text-sm text-ink-muted hover:text-ink">
-              sign out
-            </.link>
+            <.form for={%{}} action={~p"/session"} method="delete" class="inline">
+              <button type="submit" class="text-sm text-ink-muted hover:text-ink">sign out</button>
+            </.form>
           </div>
         </form>
       </div>
