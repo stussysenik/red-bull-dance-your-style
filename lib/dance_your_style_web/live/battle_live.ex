@@ -15,6 +15,7 @@ defmodule DanceYourStyleWeb.BattleLive do
      |> assign(:event, event)
      |> assign(:display_name, session["display_name"])
      |> assign(:battle_id, id)
+     |> assign(:current_role, session["role"])
      |> assign(:page_title, "battle")}
   end
 
@@ -28,7 +29,7 @@ defmodule DanceYourStyleWeb.BattleLive do
     assigns = assign(assigns, match: match, votes: votes)
 
     ~H"""
-    <Layouts.app flash={@flash} event_theme={@event.theme}>
+    <Layouts.app flash={@flash} event_theme={@event.theme} current_role={@current_role}>
       <%= if @match do %>
         <div class="flex items-end justify-between gap-6">
           <div>

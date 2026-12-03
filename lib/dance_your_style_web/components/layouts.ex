@@ -8,11 +8,13 @@ defmodule DanceYourStyleWeb.Layouts do
   attr :current_scope, :map, default: nil
   attr :full_width, :boolean, default: false
   attr :event_theme, :map, default: nil
+  attr :current_role, :string, default: nil
   slot :inner_block, required: true
 
   def app(assigns) do
     assigns = assign_new(assigns, :event_theme, fn -> %{mode: "system", color: "ember"} end)
     assigns = assign(assigns, :event_theme, normalize_event_theme(assigns.event_theme))
+    assigns = assign_new(assigns, :current_role, fn -> nil end)
 
     ~H"""
     <div
@@ -56,7 +58,7 @@ defmodule DanceYourStyleWeb.Layouts do
             >
               control
             </.link>
-            <.form for={%{}} action={~p"/session"} method="delete" class="inline">
+            <.form :if={@current_role} for={%{}} action={~p"/session"} method="delete" class="inline">
               <button
                 type="submit"
                 class="px-3 py-2 text-[13px] text-ink-muted transition hover:text-ink"
@@ -64,6 +66,13 @@ defmodule DanceYourStyleWeb.Layouts do
                 sign out
               </button>
             </.form>
+            <.link
+              :if={!@current_role}
+              navigate={~p"/login"}
+              class="px-3 py-2 text-[13px] text-ink-muted transition hover:text-ink"
+            >
+              sign in
+            </.link>
           </nav>
         </div>
       </header>

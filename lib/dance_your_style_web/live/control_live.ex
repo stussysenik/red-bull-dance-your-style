@@ -16,6 +16,7 @@ defmodule DanceYourStyleWeb.ControlLive do
      |> assign(:display_name, session["display_name"] || "operator")
      |> assign(:theme_colors, Battle.theme_colors())
      |> assign(:participant_count, to_string(Map.get(event, :participant_count, 16)))
+     |> assign(:current_role, session["role"])
      |> assign(:page_title, "control")}
   end
 
@@ -89,7 +90,7 @@ defmodule DanceYourStyleWeb.ControlLive do
     assigns = assign(assigns, :progress, Battle.progress(assigns.event))
 
     ~H"""
-    <Layouts.app flash={@flash} event_theme={@event.theme}>
+    <Layouts.app flash={@flash} event_theme={@event.theme} current_role={@current_role}>
       <div class="grid gap-10 lg:grid-cols-[1fr_360px] lg:gap-16">
         <section>
           <p class="text-[13px] font-medium tracking-[0.08em] text-ink-muted">event control</p>

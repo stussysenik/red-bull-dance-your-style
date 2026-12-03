@@ -94,7 +94,7 @@ defmodule DanceYourStyleWeb.LoginLive do
 
           <div class="flex items-center gap-3">
             <.button type="submit">continue</.button>
-            <.form for={%{}} action={~p"/session"} method="delete" class="inline">
+            <.form :if={@current_role} for={%{}} action={~p"/session"} method="delete" class="inline">
               <button type="submit" class="text-sm text-ink-muted hover:text-ink">sign out</button>
             </.form>
           </div>

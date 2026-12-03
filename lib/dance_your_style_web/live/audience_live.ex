@@ -20,6 +20,7 @@ defmodule DanceYourStyleWeb.AudienceLive do
      |> assign(:voter_id, voter_id)
      |> assign(:display_name, display_name)
      |> assign(:voted, voted)
+     |> assign(:current_role, session["role"])
      |> assign(:page_title, "vote")}
   end
 
@@ -46,7 +47,7 @@ defmodule DanceYourStyleWeb.AudienceLive do
     assigns = assign(assigns, :match, Battle.current_match(assigns.event))
 
     ~H"""
-    <Layouts.app flash={@flash} event_theme={@event.theme}>
+    <Layouts.app flash={@flash} event_theme={@event.theme} current_role={@current_role}>
       <div class="mx-auto max-w-[560px] py-4 sm:py-10">
         <p class="text-[13px] font-medium tracking-[0.08em] text-ink-muted">audience vote</p>
         <h1 class="mt-4 text-[40px] font-medium leading-[0.95] tracking-[-0.045em] text-ink sm:text-[56px]">

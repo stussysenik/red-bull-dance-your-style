@@ -14,6 +14,7 @@ defmodule DanceYourStyleWeb.BracketLive do
      socket
      |> assign(:event, event)
      |> assign(:display_name, session["display_name"])
+     |> assign(:current_role, session["role"])
      |> assign(:page_title, "bracket")}
   end
 
@@ -33,7 +34,7 @@ defmodule DanceYourStyleWeb.BracketLive do
     assigns = assign(assigns, :rounds, bracket)
 
     ~H"""
-    <Layouts.app flash={@flash} event_theme={@event.theme}>
+    <Layouts.app flash={@flash} event_theme={@event.theme} current_role={@current_role}>
       <div class="flex items-end justify-between gap-6">
         <div>
           <p class="text-[13px] font-medium tracking-[0.08em] text-ink-muted">bracket</p>

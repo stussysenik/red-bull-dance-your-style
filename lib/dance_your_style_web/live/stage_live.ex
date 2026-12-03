@@ -14,6 +14,7 @@ defmodule DanceYourStyleWeb.StageLive do
      socket
      |> assign(:event, event)
      |> assign(:display_name, session["display_name"])
+     |> assign(:current_role, session["role"])
      |> assign(:page_title, "stage")}
   end
 
@@ -25,7 +26,7 @@ defmodule DanceYourStyleWeb.StageLive do
     assigns = assign(assigns, :match, Battle.current_match(assigns.event))
 
     ~H"""
-    <Layouts.app flash={@flash} full_width event_theme={@event.theme}>
+    <Layouts.app flash={@flash} full_width event_theme={@event.theme} current_role={@current_role}>
       <div class="mx-auto max-w-[1120px] px-6 py-10 sm:py-14">
         <div class="grid gap-10 lg:grid-cols-[1fr_320px] lg:gap-16">
           <section aria-labelledby="stage-title">
