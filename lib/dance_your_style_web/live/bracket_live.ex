@@ -15,11 +15,17 @@ defmodule DanceYourStyleWeb.BracketLive do
      |> assign(:event, event)
      |> assign(:display_name, session["display_name"])
      |> assign(:current_role, session["role"])
+     |> assign(:view_mode, "classic")
      |> assign(:page_title, "bracket")}
   end
 
   @impl true
   def handle_info({:event_updated, event}, socket), do: {:noreply, assign(socket, :event, event)}
+
+  @impl true
+  def handle_event("set_view", %{"mode" => mode}, socket) when mode in ["classic", "cards"] do
+    {:noreply, assign(socket, :view_mode, mode)}
+  end
 
   @impl true
   def render(assigns) do
@@ -101,54 +107,127 @@ defmodule DanceYourStyleWeb.BracketLive do
         </div>
       </div>
 
-      <div class="mt-10 overflow-x-auto">
-        <p class="mb-4 text-[13px] font-medium tracking-[0.08em] text-ink-muted">bracket diagram</p>
-        <div
-          class="grid min-w-[980px] gap-6"
-          style={"grid-template-columns: repeat(#{max(length(@rounds),1)}, minmax(0,1fr));"}
-        >
-          <section :for={{round, matches} <- @rounds} aria-label={Battle.round_label(round)}>
-            <p class="mb-4 text-[13px] font-medium tracking-[0.08em] text-ink-muted">
-              {Battle.round_label(round)}
-            </p>
-            <div class="space-y-4">
-              <.link
-                :for={match <- matches}
-                navigate={~p"/battles/#{match.id}"}
-                class={[
-                  "block border px-4 py-3 transition",
-                  @event.current_match_id == match.id && "border-accent bg-surface",
-                  @event.current_match_id != match.id &&
-                    "border-line hover:border-line-strong bg-surface"
-                ]}
-              >
-                <div class="flex items-center justify-between gap-4 text-[13px] text-ink-muted">
-                  <span>battle {match.order}</span>
-                  <span>{if bye_match?(match), do: "bye", else: match.status}</span>
-                </div>
-                <div class="mt-3 space-y-2 text-sm">
-                  <.bracket_row
-                    dancer={match.red}
-                    votes={match.red_votes}
-                    winner={match.winner_id == match.red.id}
-                    color="red"
-                  />
-                  <.bracket_row
-                    dancer={match.blue}
-                    votes={match.blue_votes}
-                    winner={match.winner_id == match.blue.id}
-                    color="blue"
-                  />
-                </div>
-              </.link>
+      <div class="mt-10">
+        <div class="mb-4 flex items-center justify-between gap-4">
+          <p class="text-[13px] font-medium tracking-[0.08em] text-ink-muted">bracket diagram</p>
+          <div class="flex gap-2">
+            <.button
+              phx-click="set_view"
+              phx-value-mode="classic"
+              variant={if(@view_mode == "classic", do: "primary", else: "outline")}
+              size="sm"
+            >
+              classic
+            </.button>
+            <.button
+              phx-click="set_view"
+              phx-value-mode="cards"
+              variant={if(@view_mode == "cards", do: "primary", else: "outline")}
+              size="sm"
+            >
+              cards
+            </.button>
+          </div>
+        </div>
+
+        <div :if={@view_mode == "classic"} class="overflow-x-auto border border-line bg-surface p-4">
+          <div class="min-w-[980px] flex gap-8">
+            <section
+              :for={{round, matches} <- @rounds}
+              class="flex-1"
+              aria-label={Battle.round_label(round)}
+            >
+              <p class="mb-4 text-center text-[13px] font-medium tracking-[0.08em] text-ink-muted">
+                {Battle.round_label(round)}
+              </p>
               <div
-                :if={matches == []}
-                class="border border-dashed border-line px-4 py-6 text-sm text-ink-subtle"
+                class="flex flex-col justify-around gap-6"
+                style={"min-height: #{max(length(matches),1) * 84}px;"}
               >
-                awaiting winners
+                <.link :for={match <- matches} navigate={~p"/battles/#{match.id}"} class="block">
+                  <div class={[
+                    "mx-auto w-full max-w-[240px] border text-[12px]",
+                    @event.current_match_id == match.id && "border-accent",
+                    @event.current_match_id != match.id && "border-line hover:border-line-strong"
+                  ]}>
+                    <div class={[
+                      "flex items-center justify-between gap-2 border-b px-2 py-1.5",
+                      match.winner_id == match.red.id && "bg-red-side/10 text-red-side",
+                      match.winner_id != match.red.id && "border-line text-ink"
+                    ]}>
+                      <span class="truncate">{match.red.name}</span>
+                      <span class="tabular-nums text-ink-muted">
+                        {if match.red.id == "bye", do: "-", else: match.red_votes}
+                      </span>
+                    </div>
+                    <div class={[
+                      "flex items-center justify-between gap-2 px-2 py-1.5",
+                      match.winner_id == match.blue.id && "bg-blue-side/10 text-blue-side",
+                      match.winner_id != match.blue.id && "text-ink"
+                    ]}>
+                      <span class="truncate">{match.blue.name}</span>
+                      <span class="tabular-nums text-ink-muted">
+                        {if match.blue.id == "bye", do: "-", else: match.blue_votes}
+                      </span>
+                    </div>
+                  </div>
+                  <p class="mt-1 text-center text-[11px] text-ink-subtle">
+                    #{match.order} · {if bye_match?(match), do: "bye", else: match.status}
+                  </p>
+                </.link>
               </div>
-            </div>
-          </section>
+            </section>
+          </div>
+        </div>
+
+        <div :if={@view_mode == "cards"} class="overflow-x-auto">
+          <div
+            class="grid min-w-[980px] gap-6"
+            style={"grid-template-columns: repeat(#{max(length(@rounds),1)}, minmax(0,1fr));"}
+          >
+            <section :for={{round, matches} <- @rounds} aria-label={Battle.round_label(round)}>
+              <p class="mb-4 text-[13px] font-medium tracking-[0.08em] text-ink-muted">
+                {Battle.round_label(round)}
+              </p>
+              <div class="space-y-4">
+                <.link
+                  :for={match <- matches}
+                  navigate={~p"/battles/#{match.id}"}
+                  class={[
+                    "block border px-4 py-3 transition",
+                    @event.current_match_id == match.id && "border-accent bg-surface",
+                    @event.current_match_id != match.id &&
+                      "border-line hover:border-line-strong bg-surface"
+                  ]}
+                >
+                  <div class="flex items-center justify-between gap-4 text-[13px] text-ink-muted">
+                    <span>battle {match.order}</span>
+                    <span>{if bye_match?(match), do: "bye", else: match.status}</span>
+                  </div>
+                  <div class="mt-3 space-y-2 text-sm">
+                    <.bracket_row
+                      dancer={match.red}
+                      votes={match.red_votes}
+                      winner={match.winner_id == match.red.id}
+                      color="red"
+                    />
+                    <.bracket_row
+                      dancer={match.blue}
+                      votes={match.blue_votes}
+                      winner={match.winner_id == match.blue.id}
+                      color="blue"
+                    />
+                  </div>
+                </.link>
+                <div
+                  :if={matches == []}
+                  class="border border-dashed border-line px-4 py-6 text-sm text-ink-subtle"
+                >
+                  awaiting winners
+                </div>
+              </div>
+            </section>
+          </div>
         </div>
       </div>
     </Layouts.app>
