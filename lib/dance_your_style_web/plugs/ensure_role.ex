@@ -14,7 +14,7 @@ defmodule DanceYourStyleWeb.Plugs.EnsureRole do
     current = get_session(conn, :role)
     roles = List.wrap(role) |> Enum.map(&to_string/1)
 
-    if current == "admin" or current in roles do
+    if role_allowed?(current, roles) do
       conn
     else
       conn
@@ -23,4 +23,7 @@ defmodule DanceYourStyleWeb.Plugs.EnsureRole do
       |> halt()
     end
   end
+
+  defp role_allowed?("admin", _roles), do: true
+  defp role_allowed?(current, roles), do: current in roles
 end

@@ -90,6 +90,18 @@ defmodule DanceYourStyleWeb.LoginLive do
                 class="size-4"
               />
             </label>
+            <label class="flex min-h-11 cursor-pointer items-center justify-between border border-line px-4 py-3">
+              <span>
+                <span class="block text-sm text-ink">admin</span><span class="block text-[13px] text-ink-muted">all views and controls</span>
+              </span>
+              <input
+                type="radio"
+                name="role"
+                value="admin"
+                checked={@current_role == "admin"}
+                class="size-4"
+              />
+            </label>
           </fieldset>
 
           <div class="flex items-center gap-3">

@@ -1,7 +1,7 @@
 defmodule DanceYourStyleWeb.SessionController do
   use DanceYourStyleWeb, :controller
 
-  @roles ~w(audience control stage)
+  @roles ~w(audience control stage admin)
 
   def create(conn, %{"role" => role, "name" => name} = params) when role in @roles do
     voter_id = get_session(conn, :voter_id) || Ecto.UUID.generate()
@@ -52,9 +52,13 @@ defmodule DanceYourStyleWeb.SessionController do
   defp default_next_for_role(path, "control"),
     do: if(String.starts_with?(path, "/control"), do: path, else: ~p"/control")
 
+  defp default_next_for_role(nil, "admin"), do: ~p"/control"
+  defp default_next_for_role(path, "admin"), do: path
+
   defp default_next_for_role(_path, _role), do: ~p"/"
 
   defp default_name("control"), do: "operator"
   defp default_name("stage"), do: "stage"
+  defp default_name("admin"), do: "admin"
   defp default_name(_), do: "guest"
 end

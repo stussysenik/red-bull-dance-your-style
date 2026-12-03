@@ -35,24 +35,28 @@ defmodule DanceYourStyleWeb.Layouts do
           </.link>
           <nav class="flex items-center gap-2">
             <.link
+              :if={@current_role in ["stage", "admin"]}
               navigate={~p"/"}
               class="px-3 py-2 text-[13px] text-ink-muted transition hover:text-ink"
             >
               stage
             </.link>
             <.link
+              :if={@current_role in ["stage", "admin"]}
               navigate={~p"/bracket"}
               class="px-3 py-2 text-[13px] text-ink-muted transition hover:text-ink"
             >
               bracket
             </.link>
             <.link
+              :if={@current_role in ["audience", "admin"]}
               navigate={~p"/vote"}
               class="px-3 py-2 text-[13px] text-ink-muted transition hover:text-ink"
             >
               vote
             </.link>
             <.link
+              :if={@current_role in ["control", "admin"]}
               navigate={~p"/control"}
               class="px-3 py-2 text-[13px] text-ink-muted transition hover:text-ink"
             >
